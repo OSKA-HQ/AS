@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSKA | AS 접수</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@100;300;400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Firebase SDK (Firestore CRM 연동 - compat) -->
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-storage-compat.js"></script>
+    <script>
+      const __fbApp = firebase.initializeApp({
+        apiKey: "AIzaSyDs8IJANSBncJHcFFrF03pLM7JvEOppcY0",
+        authDomain: "oska-integrated-management.firebaseapp.com",
+        projectId: "oska-integrated-management",
+        storageBucket: "oska-integrated-management.firebasestorage.app",
+        messagingSenderId: "778732114280",
+        appId: "1:778732114280:web:96e00aff42bdbff3bf06dd"
+      });
+      firebase.auth().signInAnonymously()
+        .catch(function(err) { console.error('Firebase Auth Error:', err); });
+      window.AS_DB = firebase.firestore();
+      window.AS_STORAGE = firebase.storage();
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #ffffff;
+            color: #000000;
+            overflow-x: hidden;
+            letter-spacing: -0.02em;
+        }
+        .as-chip {
+            border: 1.5px solid #e5e5e5;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .as-chip:hover { border-color: #000; }
+        .as-chip.selected {
+            border-color: #000;
+            background-color: #000;
+            color: #fff;
+        }
+        .step-section { display: none; }
+        .step-section.active { display: block; }
+        .warning-box {
+            background-color: #fef3c7;
+            border: 1px solid #fcd34d;
+            border-radius: 0.75rem;
+            padding: 1rem;
+            color: #92400e;
+            font-size: 0.75rem;
+            line-height: 1.5;
+        }
+        .info-box {
+            background-color: #dbeafe;
+            border: 1px solid #93c5fd;
+            border-radius: 0.75rem;
+            padding: 1rem;
+            color: #1e40af;
+            font-size: 0.75rem;
+            line-height: 1.5;
+        }
+        .photo-upload-area {
+            border: 2px dashed #e5e5e5;
+            border-radius: 1rem;
+            padding: 2rem 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .photo-upload-area:hover {
+            border-color: #000;
+            background-color: #f9f9f9;
+        }
+        .photo-upload-area.active {
+            border-color: #000;
+            background-color: #f9f9f9;
+        }
+        .photo-thumbnail {
+            position: relative;
+            border-radius: 0.5rem;
+            overflow: hidden;
+            background-color: #f0f0f0;
+        }
+        .photo-thumbnail img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .photo-remove {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background-color: rgba(0,0,0,0.6);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        .photo-remove:hover {
+            background-color: rgba(0,0,0,0.8);
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #000 !important;
+        }
+        .fade-in {
+            animation: fadeIn 0.4s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .upload-progress {
+            background-color: #e5e5e5;
+            border-radius: 0.5rem;
+            height: 4px;
+            overflow: hidden;
+        }
+        .upload-progress-bar {
+            background-color: #000;
+            height: 100%;
+            width: 0%;
+            transition: width 0.2s;
+        }
+    </style>
+</head>
+<body class="bg-white min-h-screen">
+
+    <!-- 헤더 -->
+    <header class="fixed top-0 left-0 right-0 z-50 bg-white/90 backdrop-blur-md border-b border-neutral-100">
+        <div class="max-w-lg mx-auto px-6 py-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-[11px] font-black tracking-[0.3em] uppercase">OSKA A/S</h1>
+                <p class="text-[9px] text-neutral-400 tracking-widest uppercase mt-0.5">After Service Request</p>
+            </div>
+            <div id="step-indicator" class="text-[10px] font-bold text-neutral-300">
+                <span id="current-step-num">1</span> / 4
+            </div>
+        </div>
+        <!-- 진행바 -->
+        <div class="w-full h-[2px] bg-neutral-100">
+            <div id="progress-bar" class="h-full bg-black transition-all duration-500 ease-out" style="width: 25%;"></div>
+        </div>
+    </header>
+
+    <!-- 메인 컨텐츠 -->
+    <main class="max-w-lg mx-auto px-6 pt-24 pb-32">
+
+        <!-- STEP 1: 고객 정보 입력 -->
+        <section id="step-1" class="step-section active fade-in">
+            <div class="mb-8">
+                <p class="text-[9px] font-black text-neutral-400 uppercase tracking-[0.2em] mb-2">Step 01</p>
+                <h2 class="text-xl font-black leading-tight">고객 정보를<br>입력해 주세요.</h2>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1.5">이름 *</label>
+                    <input type="text" id="as-name" placeholder="홍길동" class="w-full border border-neutral-200 rounded-xl px-4 py-3 text-sm" oninput="checkStep1()">
+                </div>
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1.5">연락처 *</label>
+                    <input type="tel" id="as-phone" placeholder="010-0000-0000" class="w-full border border-neutral-200 rounded-xl px-4 py-3 text-sm" oninput="formatPhone(this); checkStep1();" maxlength="13">
+                </div>
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1.5">이메일 (선택)</label>
+                    <input type="email" id="as-email" placeholder="example@email.com" class="w-full border border-neutral-200 rounded-xl px-4 py-3 text-sm">
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 2: 설치 정보 -->
+        <section id="step-2" class="step-section fade-in">
+            <div class="mb-8">
+                <p class="text-[9px] font-black text-neutral-400 uppercase tracking-[0.2em] mb-2">Step 02</p>
+                <h2 class="text-xl font-black leading-tight">설치 정보를<br>입력해 주세요.</h2>
+            </div>
+
+            <div class="space-y-4">
+                <!-- 설치 주소 -->
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1.5">설치 주소 *</label>
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <select id="as-province" class="border border-neutral-200 rounded-xl px-3 py-3 text-sm" onchange="onProvinceChange(); checkStep2();">
+                            <option value="">시/도 선택</option>
+                        </select>
+                        <select id="as-district" class="border border-neutral-200 rounded-xl px-3 py-3 text-sm" onchange="checkStep2();" disabled>
+                            <option value="">시/군/구 선택</option>
+                        </select>
+                    </div>
+                    <input type="text" id="as-address" placeholder="상세주소 입력" class="w-full border border-neutral-200 rounded-xl px-4 py-3 text-sm" oninput="checkStep2()">
+                </div>
+
+                <!-- 경고 박스 -->
+                <div class="warning-box">
+                    ⚠ 실제 설치 주소와 다른 주소를 기재하실 경우, AS 일정이 조정될 수 있으며 출장비가 중복 청구될 수 있습니다.
+                </div>
+
+                <!-- 설치 시기 -->
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1.5">설치 시기 *</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="as-install-year" class="border border-neutral-200 rounded-xl px-3 py-3 text-sm" onchange="onYearChange(); checkStep2();">
+                            <option value="">연도 선택</option>
+                        </select>
+                        <select id="as-install-month" class="border border-neutral-200 rounded-xl px-3 py-3 text-sm" onchange="checkStep2();" disabled>
+                            <option value="">월 선택</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 3: AS 상세 내용 -->
+        <section id="step-3" class="step-section fade-in">
+            <div class="mb-8">
+                <p class="text-[9px] font-black text-neutral-400 uppercase tracking-[0.2em] mb-2">Step 03</p>
+                <h2 class="text-xl font-black leading-tight">AS 상세 내용을<br>입력해 주세요.</h2>
+            </div>
+
+            <div class="space-y-4">
+                <!-- AS 유형 선택 -->
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-2">AS 유형 * (중복 선택 가능)</label>
+                    <div class="flex flex-wrap gap-2" id="as-types-container">
+                        <!-- JS에서 동적 생성 -->
+                    </div>
+                </div>
+
+                <!-- 증상 설명 -->
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1.5">증상 설명 *</label>
+                    <textarea id="as-description" rows="4" placeholder="증상을 최대한 상세하게 작성해 주세요. (예: 어닝 펼침 시 소음 발생, 특정 부위 누수 등)" class="w-full border border-neutral-200 rounded-xl px-4 py-3 text-sm resize-none" oninput="checkStep3();"></textarea>
+                </div>
+
+                <!-- 사진 첨부 -->
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-2">사진 첨부 (선택, 최대 5장)</label>
+                    <div class="photo-upload-area" onclick="document.getElementById('as-photo-input').click();">
+                        <i data-lucide="camera" class="w-6 h-6 text-neutral-300 mx-auto mb-2"></i>
+                        <p class="text-[9px] text-neutral-400">클릭하여 사진 추가</p>
+                        <p class="text-[8px] text-neutral-300 mt-1">JPG, PNG, HEIC (최대 5MB/장)</p>
+                    </div>
+                    <input type="file" id="as-photo-input" accept="image/jpeg,image/png,image/heic" multiple style="display:none;" onchange="onPhotoSelect(event)">
+
+                    <!-- 사진 미리보기 -->
+                    <div id="as-photo-preview" class="grid grid-cols-3 gap-3 mt-3">
+                        <!-- 동적 생성 -->
+                    </div>
+
+                    <!-- 업로드 진행률 -->
+                    <div id="as-upload-progress" class="mt-3 hidden">
+                        <p class="text-[8px] text-neutral-400 mb-1">업로드 중...</p>
+                        <div class="upload-progress">
+                            <div id="as-upload-progress-bar" class="upload-progress-bar"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 4: 희망 방문일 + 확인 -->
+        <section id="step-4" class="step-section fade-in">
+            <div class="mb-8">
+                <p class="text-[9px] font-black text-neutral-400 uppercase tracking-[0.2em] mb-2">Step 04</p>
+                <h2 class="text-xl font-black leading-tight">희망 방문일을<br>선택해 주세요.</h2>
+            </div>
+
+            <div class="space-y-4">
+                <!-- 희망 방문일 -->
+                <div>
+                    <label class="text-[9px] font-black text-neutral-400 uppercase tracking-widest block mb-1.5">희망 방문일 *</label>
+                    <input type="date" id="as-preferred-date" class="w-full border border-neutral-200 rounded-xl px-4 py-3 text-sm" onchange="checkStep4()">
+                </div>
+
+                <!-- 정보 박스 -->
+                <div class="info-box">
+                    AS는 접수순으로 순차적으로 진행되며, 방문일은 접수 순서에 따라 조정될 수 있습니다.
+                </div>
+
+                <!-- 개인정보 동의 -->
+                <div class="bg-neutral-50 rounded-xl p-4 space-y-3 mt-4">
+                    <label class="flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" id="as-consent" class="mt-0.5 accent-black" onchange="checkStep4()">
+                        <span class="text-[11px] text-neutral-600">개인정보 수집 이용 및 마케팅 수신에 동의합니다. <span class="text-red-400">(필수)</span></span>
+                    </label>
+                </div>
+
+                <!-- 최종 요약 -->
+                <div class="bg-neutral-50 rounded-2xl p-5 mt-6">
+                    <p class="text-[9px] font-black text-neutral-400 uppercase tracking-[0.2em] mb-3">신청 정보 요약</p>
+                    <div class="space-y-2 text-[11px]">
+                        <div class="flex justify-between items-start">
+                            <span class="text-neutral-400">이름</span>
+                            <span class="font-bold" id="summary-name">-</span>
+                        </div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-neutral-400">연락처</span>
+                            <span class="font-bold" id="summary-phone">-</span>
+                        </div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-neutral-400">설치 위치</span>
+                            <span class="font-bold text-right" id="summary-address">-</span>
+                        </div>
+                        <div class="flex justify-between items-start">
+                            <span class="text-neutral-400">AS 유형</span>
+                            <span class="font-bold text-right" id="summary-types">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 5: 완료 -->
+        <section id="step-5" class="step-section fade-in">
+            <div class="mb-8 text-center">
+                <div class="w-16 h-16 bg-black rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="check" class="w-8 h-8 text-white"></i>
+                </div>
+                <h2 class="text-xl font-black leading-tight">AS 신청이<br>접수되었습니다.</h2>
+                <p class="text-sm text-neutral-400 mt-3">담당자 확인 후 연락드리겠습니다.</p>
+            </div>
+
+            <div class="bg-neutral-50 rounded-2xl p-5 space-y-3">
+                <p class="text-[9px] font-black text-neutral-400 uppercase tracking-[0.2em] mb-3">신청 요약</p>
+                <div class="flex justify-between items-center py-1.5 border-b border-neutral-100">
+                    <span class="text-xs text-neutral-400">이름</span>
+                    <span class="text-xs font-bold" id="sum-name">-</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-neutral-100">
+                    <span class="text-xs text-neutral-400">연락처</span>
+                    <span class="text-xs font-bold" id="sum-phone">-</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-neutral-100">
+                    <span class="text-xs text-neutral-400">설치 위치</span>
+                    <span class="text-xs font-bold text-right" id="sum-address">-</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-neutral-100">
+                    <span class="text-xs text-neutral-400">AS 유형</span>
+                    <span class="text-xs font-bold text-right" id="sum-types">-</span>
+                </div>
+                <div class="flex justify-between items-center py-1.5">
+                    <span class="text-xs text-neutral-400">희망 방문일</span>
+                    <span class="text-xs font-bold" id="sum-date">-</span>
+                </div>
+            </div>
+
+            <div class="mt-6 text-center">
+                <p class="text-[10px] text-neutral-400 leading-relaxed">
+                    입력하신 연락처로 AS 확정 안내가 발송됩니다.<br>
+                    문의사항은 <span class="font-bold text-black">1800-5945</span>로 연락 주세요.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 하단 버튼 -->
+    <footer id="bottom-bar" class="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t border-neutral-100 z-50">
+        <div class="max-w-lg mx-auto px-6 py-4 flex gap-3">
+            <button id="btn-back" class="flex-shrink-0 w-12 h-12 border border-neutral-200 rounded-xl flex items-center justify-center hover:border-black transition-colors" onclick="prevStep()" style="display:none;">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-next" class="flex-1 h-12 bg-neutral-200 text-neutral-400 rounded-xl font-black text-xs uppercase tracking-[0.2em] transition-all cursor-not-allowed" onclick="nextStep()" disabled>
+                다음
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // ========== 지역 데이터 ==========
+        const REGIONS_DATA = {
+            '서울특별시': ['강남구','강동구','강북구','강서구','관악구','광진구','구로구','금천구','노원구','도봉구','동대문구','동작구','마포구','서대문구','서초구','성동구','성북구','송파구','양천구','영등포구','용산구','은평구','종로구','중구','중랑구'],
+            '부산광역시': ['강서구','금정구','기장군','남구','동구','동래구','부산진구','북구','사상구','사하구','서구','수영구','연제구','영도구','중구','해운대구'],
+            '대구광역시': ['남구','달서구','달성군','동구','북구','서구','수성구','중구'],
+            '인천광역시': ['강화군','계양구','남동구','동구','미추홀구','부평구','서구','연수구','옹진군','중구'],
+            '광주광역시': ['광산구','남구','동구','북구','서구'],
+            '대전광역시': ['대덕구','동구','서구','유성구','중구'],
+            '울산광역시': ['남구','동구','북구','울주군','중구'],
+            '세종특별자치시': ['세종시'],
+            '경기도': ['가평군','고양시','과천시','광명시','광주시','구리시','군포시','김포시','남양주시','동두천시','부천시','성남시','수원시','시흥시','안산시','안성시','안양시','양주시','양평군','여주시','연천군','오산시','용인시','의왕시','의정부시','이천시','파주시','평택시','포천시','하남시','화성시'],
+            '강원도': ['강릉시','고성군','동해시','삼척시','속초시','양구군','양양군','영월군','원주시','인제군','정선군','철원군','춘천시','태백시','평창군','홍천군','화천군','횡성군'],
+            '충청북도': ['괴산군','단양군','보은군','영동군','옥천군','음성군','제천시','증평군','진천군','청주시','충주시'],
+            '충청남도': ['계룡시','공주시','금산군','논산시','당진시','보령시','부여군','서산시','서천군','아산시','예산군','천안시','청양군','태안군','홍성군'],
+            '전북특별자치도': ['고창군','군산시','김제시','남원시','무주군','부안군','순창군','완주군','익산시','임실군','장수군','전주시','정읍시','진안군'],
+            '전라남도': ['강진군','고흥군','곡성군','광양시','구례군','나주시','담양군','목포시','무안군','보성군','순천시','신안군','여수시','영광군','영암군','완도군','장성군','장흥군','진도군','함평군','해남군','화순군'],
+            '경상북도': ['경산시','경주시','고령군','구미시','군위군','김천시','문경시','봉화군','상주시','성주군','안동시','영덕군','영양군','영주시','영천시','예천군','울릉군','울진군','의성군','청도군','청송군','칠곡군','포항시'],
+            '경상남도': ['거제시','거창군','고성군','김해시','남해군','밀양시','사천시','산청군','양산시','의령군','진주시','창녕군','창원시','통영시','하동군','함안군','함양군','합천군'],
+            '제주특별자치도': ['서귀포시','제주시']
+        };
+
+        const AS_TYPES = ['구동', '누수', '파손', '기타'];
+
+        // ========== 상태 ==========
+        let currentStep = 1;
+        const totalSteps = 5;
+        let asRequest = {
+            name: '',
+            phone: '',
+            email: '',
+            province: '',
+            district: '',
+            address: '',
+            installYear: '',
+            installMonth: '',
+            asTypes: [],
+            description: '',
+            photos: [],
+            photoUrls: [],
+            preferredDate: ''
+        };
+
+        // ========== 초기화 함수 ==========
+        function initializeForm() {
+            initProvinceDropdown();
+            initYearDropdown();
+            renderAsTypeChips();
+            lucide.createIcons();
+        }
+
+        function initProvinceDropdown() {
+            const select = document.getElementById('as-province');
+            Object.keys(REGIONS_DATA).forEach(province => {
+                const opt = document.createElement('option');
+                opt.value = province;
+                opt.textContent = province;
+                select.appendChild(opt);
+            });
+        }
+
+        function onProvinceChange() {
+            const province = document.getElementById('as-province').value;
+            const districtSelect = document.getElementById('as-district');
+            districtSelect.innerHTML = '<option value="">시/군/구 선택</option>';
+            districtSelect.disabled = !province;
+            asRequest.province = province;
+            asRequest.district = '';
+
+            if (province) {
+                REGIONS_DATA[province].forEach(district => {
+                    const opt = document.createElement('option');
+                    opt.value = district;
+                    opt.textContent = district;
+                    districtSelect.appendChild(opt);
+                });
+            }
+        }
+
+        document.addEventListener('change', function(e) {
+            if (e.target.id === 'as-district') {
+                asRequest.district = e.target.value;
+            }
+        });
+
+        function initYearDropdown() {
+            const select = document.getElementById('as-install-year');
+            const currentYear = new Date().getFullYear();
+            for (let year = 2018; year <= currentYear; year++) {
+                const opt = document.createElement('option');
+                opt.value = year;
+                opt.textContent = year + '년';
+                select.appendChild(opt);
+            }
+        }
+
+        function onYearChange() {
+            const year = document.getElementById('as-install-year').value;
+            const monthSelect = document.getElementById('as-install-month');
+            monthSelect.disabled = !year;
+            asRequest.installYear = year;
+            asRequest.installMonth = '';
+
+            if (!year) {
+                monthSelect.innerHTML = '<option value="">월 선택</option>';
+            }
+        }
+
+        function renderAsTypeChips() {
+            const container = document.getElementById('as-types-container');
+            container.innerHTML = '';
+            AS_TYPES.forEach(type => {
+                const div = document.createElement('div');
+                div.className = 'as-chip rounded-full px-4 py-2 text-xs font-medium';
+                div.textContent = type;
+                div.onclick = function() { toggleAsType(this, type); };
+                container.appendChild(div);
+            });
+        }
+
+        function toggleAsType(el, type) {
+            el.classList.toggle('selected');
+            const idx = asRequest.asTypes.indexOf(type);
+            if (idx > -1) asRequest.asTypes.splice(idx, 1);
+            else asRequest.asTypes.push(type);
+            checkStep3();
+        }
+
+        // ========== 전화번호 포맷 ==========
+        function formatPhone(input) {
+            let value = input.value.replace(/[^0-9]/g, '');
+            let result = '';
+            if (value.length < 4) result = value;
+            else if (value.length < 7) result = value.substr(0, 3) + '-' + value.substr(3);
+            else if (value.length < 11) result = value.substr(0, 3) + '-' + value.substr(3, 3) + '-' + value.substr(6);
+            else result = value.substr(0, 3) + '-' + value.substr(3, 4) + '-' + value.substr(7, 4);
+            input.value = result;
+        }
+
+        // ========== 사진 처리 ==========
+        function onPhotoSelect(event) {
+            const files = event.target.files;
+            if (files.length === 0) return;
+
+            // 최대 5장 제한
+            for (let i = 0; i < Math.min(files.length, 5 - asRequest.photos.length); i++) {
+                const file = files[i];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    asRequest.photos.push({ file: file, dataUrl: e.target.result });
+                    renderPhotoPreviews();
+                };
+                reader.readAsDataURL(file);
+            }
+
+            // input 초기화
+            document.getElementById('as-photo-input').value = '';
+        }
+
+        function renderPhotoPreviews() {
+            const preview = document.getElementById('as-photo-preview');
+            preview.innerHTML = '';
+            asRequest.photos.forEach((photo, idx) => {
+                const div = document.createElement('div');
+                div.className = 'photo-thumbnail h-24';
+                div.innerHTML = `
+                    <img src="${photo.dataUrl}" alt="preview">
+                    <button class="photo-remove" onclick="removePhoto(${idx})">×</button>
+                `;
+                preview.appendChild(div);
+            });
+        }
+
+        function removePhoto(idx) {
+            asRequest.photos.splice(idx, 1);
+            renderPhotoPreviews();
+        }
+
+        // ========== Step 검증 ==========
+        function checkStep1() {
+            const name = document.getElementById('as-name').value.trim();
+            const phone = document.getElementById('as-phone').value;
+            enableNext(name && phone.length >= 12);
+        }
+
+        function checkStep2() {
+            const province = document.getElementById('as-province').value;
+            const district = document.getElementById('as-district').value;
+            const address = document.getElementById('as-address').value.trim();
+            const year = document.getElementById('as-install-year').value;
+            const month = document.getElementById('as-install-month').value;
+            enableNext(province && district && address && year && month);
+        }
+
+        function checkStep3() {
+            const description = document.getElementById('as-description').value.trim();
+            const hasTypes = asRequest.asTypes.length > 0;
+            enableNext(hasTypes && description);
+        }
+
+        function checkStep4() {
+            const date = document.getElementById('as-preferred-date').value;
+            const consent = document.getElementById('as-consent').checked;
+            enableNext(date && consent);
+            updateSummary();
+        }
+
+        function updateSummary() {
+            const name = document.getElementById('as-name').value.trim() || '-';
+            const phone = document.getElementById('as-phone').value || '-';
+            const province = document.getElementById('as-province').value || '-';
+            const district = document.getElementById('as-district').value || '-';
+            const address = document.getElementById('as-address').value.trim() || '-';
+            const fullAddress = (province && district) ? `${province} ${district} ${address}` : '-';
+            const types = asRequest.asTypes.length > 0 ? asRequest.asTypes.join(', ') : '-';
+
+            document.getElementById('summary-name').textContent = name;
+            document.getElementById('summary-phone').textContent = phone;
+            document.getElementById('summary-address').textContent = fullAddress;
+            document.getElementById('summary-types').textContent = types;
+        }
+
+        // ========== 버튼 상태 ==========
+        function enableNext(flag) {
+            const btn = document.getElementById('btn-next');
+            if (flag) {
+                btn.disabled = false;
+                btn.classList.remove('bg-neutral-200', 'text-neutral-400', 'cursor-not-allowed');
+                btn.classList.add('bg-black', 'text-white', 'hover:bg-neutral-800');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('bg-neutral-200', 'text-neutral-400', 'cursor-not-allowed');
+                btn.classList.remove('bg-black', 'text-white', 'hover:bg-neutral-800');
+            }
+        }
+
+        // ========== 네비게이션 ==========
+        function goToStep(step) {
+            document.querySelectorAll('.step-section').forEach(s => s.classList.remove('active'));
+            document.getElementById('step-' + step).classList.add('active');
+            currentStep = step;
+
+            document.getElementById('current-step-num').textContent = Math.min(step, 4);
+            document.getElementById('progress-bar').style.width = (Math.min(step, 4) / 4 * 100) + '%';
+
+            // 뒤로가기 버튼
+            document.getElementById('btn-back').style.display = step > 1 && step < 5 ? 'flex' : 'none';
+
+            // 버튼 텍스트
+            const btn = document.getElementById('btn-next');
+            if (step === 4) {
+                btn.textContent = 'AS 신청';
+            } else if (step === 5) {
+                document.getElementById('bottom-bar').style.display = 'none';
+            } else {
+                btn.textContent = '다음';
+            }
+
+            // 스텝 진입 시 초기화
+            if (step === 1) checkStep1();
+            if (step === 2) checkStep2();
+            if (step === 3) checkStep3();
+            if (step === 4) {
+                updateSummary();
+                checkStep4();
+            }
+
+            // 스크롤 최상단
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function nextStep() {
+            if (document.getElementById('btn-next').disabled) return;
+
+            if (currentStep === 1) {
+                asRequest.name = document.getElementById('as-name').value.trim();
+                asRequest.phone = document.getElementById('as-phone').value;
+                asRequest.email = document.getElementById('as-email').value.trim();
+            }
+
+            if (currentStep === 2) {
+                asRequest.address = document.getElementById('as-address').value.trim();
+            }
+
+            if (currentStep === 3) {
+                asRequest.description = document.getElementById('as-description').value.trim();
+            }
+
+            if (currentStep === 4) {
+                asRequest.preferredDate = document.getElementById('as-preferred-date').value;
+                submitAsRequest();
+                return;
+            }
+
+            if (currentStep < totalSteps) {
+                enableNext(false);
+                goToStep(currentStep + 1);
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) {
+                goToStep(currentStep - 1);
+            }
+        }
+
+        // ========== 희망 방문일 검증 ==========
+        function validatePreferredDate() {
+            const dateStr = document.getElementById('as-preferred-date').value;
+            if (!dateStr) return true; // 나중에 체크
+
+            const selectedDate = new Date(dateStr + 'T00:00:00');
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            // 최소 2 business days 계산
+            let minDate = new Date(today);
+            let businessDaysAdded = 0;
+            while (businessDaysAdded < 2) {
+                minDate.setDate(minDate.getDate() + 1);
+                const day = minDate.getDay();
+                if (day !== 0 && day !== 6) { // 주중만
+                    businessDaysAdded++;
+                }
+            }
+
+            if (selectedDate < minDate) {
+                alert(`접수일 기준 평일 2일 이후부터 신청 가능합니다.\n최소 예약 가능일: ${formatDateKR(formatDateISO(minDate))}`);
+                document.getElementById('as-preferred-date').value = '';
+                enableNext(false);
+                return false;
+            }
+
+            // 주말 차단
+            const day = selectedDate.getDay();
+            if (day === 0 || day === 6) {
+                alert('주말은 신청이 불가합니다. 평일을 선택해 주세요.');
+                document.getElementById('as-preferred-date').value = '';
+                enableNext(false);
+                return false;
+            }
+
+            return true;
+        }
+
+        function formatDateISO(d) {
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+
+        function formatDateKR(dateStr) {
+            const d = new Date(dateStr + 'T00:00:00');
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${days[d.getDay()]})`;
+        }
+
+        // ========== AS 신청 제출 ==========
+        async function submitAsRequest() {
+            // 희망 방문일 검증
+            if (!validatePreferredDate()) return;
+
+            const btn = document.getElementById('btn-next');
+            btn.disabled = true;
+            btn.textContent = '신청 중...';
+            btn.classList.add('opacity-60');
+
+            // 사진 업로드
+            if (asRequest.photos.length > 0) {
+                try {
+                    document.getElementById('as-upload-progress').classList.remove('hidden');
+                    const timestamp = Date.now();
+
+                    for (let i = 0; i < asRequest.photos.length; i++) {
+                        const photo = asRequest.photos[i];
+                        const fileName = `${timestamp}_${i}_${photo.file.name}`;
+                        const ref = window.AS_STORAGE.ref(`as_photos/${fileName}`);
+
+                        const uploadTask = ref.put(photo.file);
+                        await new Promise((resolve, reject) => {
+                            uploadTask.on('state_changed',
+                                (snapshot) => {
+                                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                                    document.getElementById('as-upload-progress-bar').style.width = progress + '%';
+                                },
+                                reject,
+                                async () => {
+                                    const url = await ref.getDownloadURL();
+                                    asRequest.photoUrls.push(url);
+                                    resolve();
+                                }
+                            );
+                        });
+                    }
+                    document.getElementById('as-upload-progress').classList.add('hidden');
+                } catch (e) {
+                    console.error('사진 업로드 오류:', e);
+                    btn.disabled = false;
+                    btn.textContent = 'AS 신청';
+                    btn.classList.remove('opacity-60');
+                    alert('사진 업로드에 실패했습니다. 다시 시도해 주세요.');
+                    return;
+                }
+            }
+
+            // Firestore — as_requests 컬렉션
+            try {
+                await window.AS_DB.collection('as_requests').add({
+                    name: asRequest.name,
+                    phone: asRequest.phone,
+                    email: asRequest.email,
+                    province: asRequest.province,
+                    district: asRequest.district,
+                    address: asRequest.address,
+                    fullAddress: `${asRequest.province} ${asRequest.district} ${asRequest.address}`,
+                    installYear: asRequest.installYear,
+                    installMonth: asRequest.installMonth,
+                    asTypes: asRequest.asTypes,
+                    description: asRequest.description,
+                    photos: asRequest.photoUrls,
+                    preferredDate: asRequest.preferredDate,
+                    status: '접수완료',
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                console.log('[FB] AS 요청 저장 성공');
+            } catch (e) {
+                console.error('AS 저장 오류:', e);
+            }
+
+            // Firestore — crm_customers 컬렉션
+            try {
+                const now = new Date();
+                const noSnap = await window.AS_DB.collection('crm_customers').orderBy('no', 'desc').limit(1).get();
+                let newNo = 1;
+                if (!noSnap.empty) newNo = (noSnap.docs[0].data().no || 0) + 1;
+
+                await window.AS_DB.collection('crm_customers').add({
+                    no: newNo,
+                    brand: '오스카',
+                    date: now.toISOString().slice(0, 10),
+                    year: now.getFullYear() + '년',
+                    month: (now.getMonth() + 1) + '월',
+                    channel: 'AS접수',
+                    consent: '동의',
+                    phone: asRequest.phone,
+                    email: asRequest.email,
+                    product: asRequest.asTypes.join(','),
+                    custType: '개인',
+                    grade: '',
+                    grade2: '',
+                    province: asRequest.province,
+                    district: asRequest.district,
+                    address: asRequest.address,
+                    assignedBranch: '',
+                    status: '미배정',
+                    content: `[AS접수] 유형: ${asRequest.asTypes.join(', ')} / 설치위치: ${asRequest.province} ${asRequest.district} / 증상: ${asRequest.description.substring(0, 50)}...`,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                console.log('[FB] AS CRM 저장 성공, no:', newNo);
+            } catch (e) {
+                console.error('CRM 저장 오류:', e);
+            }
+
+            // 요약 표시
+            document.getElementById('sum-name').textContent = asRequest.name;
+            document.getElementById('sum-phone').textContent = asRequest.phone;
+            document.getElementById('sum-address').textContent = `${asRequest.province} ${asRequest.district} ${asRequest.address}`;
+            document.getElementById('sum-types').textContent = asRequest.asTypes.join(', ');
+            document.getElementById('sum-date').textContent = formatDateKR(asRequest.preferredDate);
+
+            goToStep(5);
+        }
+
+        // ========== 날짜 입력 검증 ==========
+        document.addEventListener('change', function(e) {
+            if (e.target.id === 'as-preferred-date') {
+                validatePreferredDate();
+                checkStep4();
+            }
+            if (e.target.id === 'as-install-month') {
+                asRequest.installMonth = e.target.value;
+                checkStep2();
+            }
+        });
+
+        // ========== 초기화 ==========
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeForm();
+            goToStep(1);
+        });
+    </script>
+</body>
+</html>
