@@ -481,12 +481,18 @@
         function onYearChange() {
             const year = document.getElementById('as-install-year').value;
             const monthSelect = document.getElementById('as-install-month');
+            monthSelect.innerHTML = '<option value="">월 선택</option>';
             monthSelect.disabled = !year;
             asRequest.installYear = year;
             asRequest.installMonth = '';
 
-            if (!year) {
-                monthSelect.innerHTML = '<option value="">월 선택</option>';
+            if (year) {
+                for (let m = 1; m <= 12; m++) {
+                    const opt = document.createElement('option');
+                    opt.value = m;
+                    opt.textContent = m + '월';
+                    monthSelect.appendChild(opt);
+                }
             }
         }
 
